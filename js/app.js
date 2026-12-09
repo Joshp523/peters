@@ -76,7 +76,7 @@ function footer() {
       </div>
       <div class="foot-col"><span class="ey c-brass" style="font-size:11px">Explore</span><a href="#/collection">The Collection</a>${secs.map(s => `<a href="#/collection/${esc(s.slug)}">${esc(s.name)}</a>`).join('')}<a href="#/house">The House</a></div>
       <div class="foot-col"><span class="ey c-brass" style="font-size:11px">Commission</span><a href="#/commission">Begin a commission</a></div>
-      ${t('instagram_url') ? `<div class="foot-col"><span class="ey c-brass" style="font-size:11px">Follow</span><a href="${esc(t('instagram_url'))}" target="_blank" rel="noopener">Instagram</a></div>` : ''}
+      ${(t('social_url') || editing) ? `<div class="foot-col"><span class="ey c-brass" style="font-size:11px">Follow</span><a href="${esc(t('social_url') || '#')}" target="_blank" rel="noopener">${E('social_label')}</a></div>` : ''}
     </div>
     <div class="foot-legal"><span>© ${new Date().getFullYear()} ${esc(titleCase(t('brand_name')))}. All rights reserved.</span><a href="#/studio">Studio</a></div>
   </div></footer>`;
