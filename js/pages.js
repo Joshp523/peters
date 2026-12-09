@@ -1,0 +1,205 @@
+// Public pages: Home, Collection, Piece, The House.
+import { store, t, E, IMG, catOf, sectionOf, published } from './app.js';
+import { esc } from './ui.js';
+
+const cover = (p) => (p.images && p.images[0]) || '';
+const NO_PHOTO = (label) => `<div class="noimg">${esc(label)}</div>`;
+
+export function pieceCard(p) {
+  const c = catOf(p);
+  return `<a class="card" href="#/piece/${esc(p.slug)}">
+    <div class="card-img">${cover(p) ? `<img src="${esc(cover(p))}" alt="${esc(p.title)}" loading="lazy">` : NO_PHOTO(p.title)}
+      ${p.commissionable ? '<span class="ey card-tag">Commission one like it</span>' : ''}</div>
+    <span class="ey c-muted" style="font-size:11px">${esc(c ? c.name : '')}</span>
+    <span class="card-title">${esc(p.title)}</span>
+    ${p.textile ? `<span class="card-sub">${esc(p.textile)}</span>` : ''}
+  </a>`;
+}
+
+export function home() {
+  const pubs = published();
+  const featured = pubs.filter(p => p.featured);
+  const recent = (featured.length ? featured : pubs).slice(0, 4);
+  const focus = pubs.find(p => p.slug === store.settings.focus_piece) || featured[0] || pubs[0];
+  const fc = focus && catOf(focus);
+  const secs = store.sections.filter(s => s.visible);
+  const secImage = (s) => {
+    const cats = store.categories.filter(c => c.section_id === s.id);
+    const p = pubs.find(p => cats.some(c => c.id === p.category_id) && cover(p));
+    return p ? cover(p) : (cats.find(c => c.image_url) || {}).image_url;
+  };
+  const textiles = store.textiles.filter(x => x.available).slice(0, 5);
+
+  return `
+  <section class="split band-dark">
+    <div class="split-text">
+      ${E('hero_eyebrow', 'span', 'class="ey c-brass"')}
+      <h1 class="h1">${E('hero_title')}<br><em>${E('hero_title_em')}</em></h1>
+      ${E('hero_body', 'p', 'class="hero-body pre"')}
+      <div class="btn-row"><a class="btn btn-light" href="#/collection">${E('hero_btn1')}</a><a class="btn btn-ghost-dark" href="#/commission">${E('hero_btn2')}</a></div>
+    </div>
+    ${IMG('hero_image', t('hero_caption') || 'Featured piece', 'class="hero-img"')}
+  </section>
+
+  ${recent.length ? `<section class="wrap sec">
+    <div class="sec-head"><div>${E('recent_eyebrow', 'span', 'class="ey c-cognac"')}${E('recent_title', 'h2', 'class="h2" style="margin-top:12px"')}</div>
+      <a class="ey ulink" href="#/collection">${E('recent_link')}</a></div>
+    <div class="grid-cards">${recent.map(pieceCard).join('')}</div>
+  </section>` : ''}
+
+  ${focus ? `<section class="split band-paper">
+    <div class="focus-img">${cover(focus) ? `<img src="${esc(cover(focus))}" alt="${esc(focus.title)}">` : NO_PHOTO(focus.title)}</div>
+    <div class="split-text">
+      ${E('focus_eyebrow', 'span', 'class="ey c-cognac"')}
+      <h2 class="h2" style="font-size:clamp(38px,4.4vw,56px)">${esc(focus.title)}</h2>
+      ${focus.lead ? `<p class="lead-it">${esc(focus.lead)}</p>` : ''}
+      <dl class="dl">${[['Item', fc && fc.name], ['Textile', focus.textile], ...(focus.details || []).slice(0, 3).map(d => [d.label, d.value])]
+        .filter(([, v]) => v).map(([l, v]) => `<dt class="ey">${esc(l)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+      <a class="ey ulink" style="align-self:flex-start;margin-top:8px" href="#/piece/${esc(focus.slug)}">${E('focus_link')}</a>
+    </div>
+  </section>` : ''}
+
+  ${secs.length ? `<section class="wrap sec">
+    <div class="sec-head"><div>${E('sections_eyebrow', 'span', 'class="ey c-cognac"')}${E('sections_title', 'h2', 'class="h2" style="margin-top:12px"')}</div></div>
+    <div class="section-tiles">${secs.map(s => { const img = secImage(s); return `
+      <a class="section-tile" href="#/collection/${esc(s.slug)}" style="padding:0;overflow:hidden">
+        ${img ? `<img src="${esc(img)}" alt="" style="width:100%;aspect-ratio:4/3;object-fit:cover">` : `<div class="noimg" style="aspect-ratio:4/3">${esc(s.name)}</div>`}
+        <div style="padding:18px 22px 24px;display:flex;flex-direction:column;gap:6px"><span class="sf" style="font-size:30px;line-height:1.1">${esc(s.name)}</span>
+        ${s.intro ? `<span class="c-muted" style="font-size:14px">${esc(s.intro)}</span>` : ''}</div></a>`; }).join('')}</div>
+  </section>` : ''}
+
+  <section class="band-dark sec"><div class="wrap">
+    <div class="sec-head" style="gap:24px 80px">
+      <div style="flex:1 1 420px">${E('archive_eyebrow', 'span', 'class="ey c-brass"')}${E('archive_title', 'h2', 'class="h2" style="margin-top:12px"')}</div>
+      ${E('archive_body', 'p', 'class="pre" style="flex:1 1 380px;margin:0;color:var(--cream-on-dark);font-weight:300;font-size:17px"')}
+    </div>
+    ${textiles.length ? `<div class="swatches">${textiles.map(x => `<figure><img src="${esc(x.image_url)}" alt="${esc(x.name)}" loading="lazy"><figcaption class="ey">${esc(x.name)}</figcaption></figure>`).join('')}</div>` : ''}
+  </div></section>
+
+  <section class="wrap sec">
+    <div style="text-align:center;margin-bottom:60px">${E('craft_eyebrow', 'span', 'class="ey c-cognac"')}${E('craft_title', 'h2', 'class="h2" style="margin-top:12px"')}</div>
+    <div class="cols3">${[1, 2, 3].map((n, i) => `<div class="step"><span class="step-num">${['I.', 'II.', 'III.'][i]}</span>${E(`craft_${n}_title`, 'h3', 'class="h3"')}${E(`craft_${n}_body`, 'p', 'class="pre c-muted" style="margin:0"')}</div>`).join('')}</div>
+  </section>
+
+  <section class="band-paper sec"><div class="wrap">
+    ${E('worn_eyebrow', 'span', 'class="ey c-cognac"')}${E('worn_title', 'h2', 'class="h2" style="margin:12px 0 44px"')}
+    <div class="photos3">${[1, 2, 3].map(n => IMG(`worn_${n}`, 'A Peters piece being worn')).join('')}</div>
+  </div></section>
+
+  <section class="center-cta">
+    ${E('cta_eyebrow', 'span', 'class="ey c-cognac"')}${E('cta_title', 'h2', 'class="h2"')}
+    ${E('cta_body', 'p', 'class="pre c-muted" style="margin:0;max-width:560px;font-size:17px"')}
+    <a class="btn btn-dark" href="#/commission">${E('cta_btn')}</a>
+  </section>`;
+}
+
+export function collection(route) {
+  const secSlug = route.parts[1] || '';
+  const catSlug = route.q.get('c') || '';
+  const sec = store.sections.find(s => s.slug === secSlug);
+  const secs = store.sections.filter(s => s.visible);
+  const secCats = sec ? store.categories.filter(c => c.section_id === sec.id && c.active) : [];
+  let list = published();
+  if (sec) list = list.filter(p => secCats.some(c => c.id === p.category_id));
+  const cat = secCats.find(c => c.slug === catSlug);
+  if (cat) list = list.filter(p => p.category_id === cat.id);
+  const firstCat = cat || secCats[0];
+
+  return `
+  <section class="wrap" style="padding-top:88px;padding-bottom:40px;display:flex;flex-wrap:wrap;gap:24px 80px;align-items:flex-end">
+    <div style="flex:1 1 520px">${E('coll_eyebrow', 'span', 'class="ey c-cognac"')}
+      ${sec ? `<h1 class="h1" style="margin-top:12px">${esc(sec.name)}</h1>` : E('coll_title', 'h1', 'class="h1" style="margin-top:12px"')}</div>
+    ${sec ? `<p style="flex:1 1 360px;margin:0;color:var(--muted);font-size:17px">${esc(sec.intro || '')}</p>` : E('coll_body', 'p', 'class="pre" style="flex:1 1 360px;margin:0;color:var(--muted);font-size:17px"')}
+  </section>
+  <div class="wrap">
+    <div class="filters">
+      <nav class="chips" aria-label="Sections">
+        <a class="chip${!sec ? ' on' : ''}" href="#/collection" ${!sec ? 'aria-current="page"' : ''}>All</a>
+        ${secs.map(s => `<a class="chip${sec && sec.id === s.id ? ' on' : ''}" href="#/collection/${esc(s.slug)}" ${sec && sec.id === s.id ? 'aria-current="page"' : ''}>${esc(s.name)}</a>`).join('')}
+      </nav>
+      <span class="c-muted" style="font-size:14px">${list.length} ${list.length === 1 ? 'piece' : 'pieces'}</span>
+    </div>
+    ${secCats.length > 1 ? `<nav class="chips subchips" aria-label="Item types" style="padding-top:12px">
+      <a class="chip${!cat ? ' on' : ''}" href="#/collection/${esc(sec.slug)}">Everything</a>
+      ${secCats.map(c => `<a class="chip${cat && cat.id === c.id ? ' on' : ''}" href="#/collection/${esc(sec.slug)}?c=${esc(c.slug)}">${esc(c.name)}</a>`).join('')}</nav>` : ''}
+  </div>
+  <section class="wrap" style="padding-top:44px;padding-bottom:120px">
+    ${list.length ? `<div class="grid-cards">${list.map(pieceCard).join('')}</div>`
+      : `<div class="empty"><p class="lead-it" style="margin:0 auto 24px;max-width:560px">${esc(t('coll_empty'))}</p>
+         <a class="btn btn-dark" href="#/commission${firstCat ? '?item=' + esc(firstCat.slug) : ''}">Commission ${firstCat ? esc(firstCat.name.toLowerCase()) : 'a piece'}</a></div>`}
+  </section>`;
+}
+
+export function piece(route) {
+  const p = store.pieces.find(x => x.slug === route.parts[1] && (x.published || store.owner));
+  if (!p) return notFound();
+  const c = catOf(p); const s = sectionOf(c);
+  const imgs = p.images || [];
+  const idx = Math.min(parseInt(route.q.get('i') || '0', 10) || 0, Math.max(imgs.length - 1, 0));
+  const pubs = published().filter(x => x.id !== p.id);
+  const sameSec = pubs.filter(x => { const xc = catOf(x); return s && xc && xc.section_id === s.id; });
+  const related = [...sameSec, ...pubs.filter(x => !sameSec.includes(x))].slice(0, 4);
+  const details = [['Item', c && c.name], ['Textile', p.textile], ...(p.details || []).map(d => [d.label, d.value]), ['Made', p.made_on]].filter(([, v]) => v);
+  const commHref = `#/commission?${c ? 'item=' + encodeURIComponent(c.slug) + '&' : ''}from=${encodeURIComponent(p.slug)}`;
+
+  return `
+  <div class="wrap crumbs"><a href="#/collection">Collection</a>${s ? ` <span aria-hidden="true">/</span> <a href="#/collection/${esc(s.slug)}">${esc(s.name)}</a>` : ''} <span aria-hidden="true">/</span> ${esc(p.title)}</div>
+  ${!p.published ? '<div class="wrap"><p class="demo-flag" style="margin-top:16px">Draft: only you can see this piece.</p></div>' : ''}
+  <section class="wrap piece-top">
+    <div class="gallery">
+      <div class="gallery-main">${imgs[idx] ? `<img src="${esc(imgs[idx])}" alt="${esc(p.title)}, photo ${idx + 1} of ${imgs.length}">` : NO_PHOTO(p.title)}</div>
+      ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) => `<a href="#/piece/${esc(p.slug)}?i=${i}&keep=1" aria-label="Photo ${i + 1}" class="${i === idx ? 'on' : ''}" ${i === idx ? 'aria-current="true"' : ''}><img src="${esc(u)}" alt=""></a>`).join('')}</div>` : ''}
+    </div>
+    <div class="piece-info">
+      <span class="ey c-cognac">${esc(c ? c.name : '')} · One of one</span>
+      <h1 class="h1" style="font-size:clamp(40px,5vw,60px)">${esc(p.title)}</h1>
+      ${p.lead ? `<p class="lead-it">${esc(p.lead)}</p>` : ''}
+      ${details.length ? `<dl class="dl" style="border-top:1px solid var(--line);padding-top:22px">${details.map(([l, v]) => `<dt class="ey">${esc(l)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
+      ${p.commissionable ? `<a class="btn btn-dark" href="${commHref}">${E('piece_cta')}</a>` : ''}
+      <a class="btn btn-ghost" href="${commHref}&ask=1">${E('piece_ask')}</a>
+      ${E('piece_note', 'p', 'class="pre c-muted" style="margin:0;font-size:13px"')}
+    </div>
+  </section>
+
+  ${(p.story_textile || p.quote) ? `<section class="band-dark sec"><div class="wrap"><div class="chapter" style="margin:0 auto">
+    <div>${E('piece_ch1', 'span', 'class="ey c-brass"')}${E('piece_ch1_title', 'h2', 'class="h2" style="margin:14px 0 22px"')}
+      ${p.story_textile ? `<p class="pre" style="margin:0;color:var(--cream-on-dark);font-weight:300;font-size:17px">${esc(p.story_textile)}</p>` : ''}</div>
+    ${p.quote ? `<blockquote class="quote">“${esc(p.quote.replace(/^[“"]|[”"]$/g, ''))}”</blockquote>` : '<div></div>'}
+  </div></div></section>` : ''}
+
+  ${p.story_technique ? `<section class="wrap sec">
+    ${E('piece_ch2', 'span', 'class="ey c-cognac"')}${E('piece_ch2_title', 'h2', 'class="h2" style="margin:14px 0 26px"')}
+    <p class="pre" style="margin:0;max-width:760px;font-size:18px;color:var(--soft)">${esc(p.story_technique)}</p>
+  </section>` : ''}
+
+  ${related.length ? `<section class="band-paper sec" style="padding-top:90px;padding-bottom:90px"><div class="wrap">
+    <div class="sec-head" style="margin-bottom:36px">${E('piece_more', 'h2', 'class="h2" style="font-size:44px"')}<a class="ey ulink" href="#/collection">View the collection</a></div>
+    <div class="grid-cards">${related.map(pieceCard).join('')}</div>
+  </div></section>` : ''}
+
+  <section class="center-cta">${E('piece_bottom', 'h2', 'class="h2"')}<a class="btn btn-dark" href="#/commission">${E('cta_btn')}</a></section>`;
+}
+
+export function house() {
+  return `
+  <section class="house-intro">
+    ${E('house_eyebrow', 'span', 'class="ey c-cognac"')}${E('house_title', 'h1', 'class="h1"')}
+    ${E('house_lead', 'p', 'class="lead-it pre" style="margin:0 auto;max-width:760px;font-size:clamp(22px,2.4vw,28px)"')}
+  </section>
+  <section class="wrap" style="padding-bottom:120px;display:flex;flex-wrap:wrap;gap:64px;align-items:center">
+    ${IMG('house_image', 'The maker', 'style="flex:1 1 440px;min-width:0"', 'style="width:100%;aspect-ratio:4/5;object-fit:cover"')}
+    <div class="stack" style="flex:1 1 440px;min-width:0">
+      ${E('house_maker_eyebrow', 'span', 'class="ey c-cognac"')}${E('house_maker_title', 'h2', 'class="h2"')}
+      ${E('house_maker_body', 'p', 'class="pre" style="margin:0;font-size:17px;color:var(--soft)"')}
+    </div>
+  </section>
+  <section class="band-dark sec"><div class="wrap values">
+    ${[1, 2, 3].map(n => `<div class="value">${E(`house_v${n}_label`, 'span', 'class="ey c-brass"')}${E(`house_v${n}`, 'p')}</div>`).join('')}
+  </div></section>
+  <section class="wrap sec"><div class="photos3">${[1, 2, 3].map(n => IMG(`house_g${n}`, 'From the workroom', '', 'style="aspect-ratio:3/4"')).join('')}</div></section>
+  <section class="center-cta" style="padding-top:20px">${E('house_cta', 'h2', 'class="h2"')}<a class="btn btn-dark" href="#/commission">${E('cta_btn')}</a></section>`;
+}
+
+export function notFound() {
+  return `<section class="center-cta"><h1 class="h2">This page has gone missing.</h1><a class="btn btn-dark" href="#/">Back to the showroom</a></section>`;
+}
