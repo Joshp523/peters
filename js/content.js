@@ -6,12 +6,11 @@ export const FIELDS = [
   // Brand
   ['Brand', 'brand_name', 'Wordmark', 'PETERS'],
   ['Brand', 'brand_tag', 'Under the wordmark', 'Workshop · Est. 2025'],
-  ['Brand', 'announce', 'Announcement bar (leave empty to hide)', 'Commissions now open for winter'],
+  ['Brand', 'announce', 'Announcement bar — folds away after 5 seconds (leave empty to hide)', 'Commissions now open for winter'],
   ['Brand', 'announce_link', 'Announcement link text', 'Begin yours →'],
   ['Brand', 'nav_cta', 'Header button', 'Commission a piece'],
   ['Brand', 'social_label', 'Social link text (footer)', 'Social'],
   ['Brand', 'social_url', 'Social link address (leave empty to hide)', '', 'url'],
-  ['Brand', 'footer_blurb', 'Footer line', 'Made by hand in [YOUR CITY]. Collect in person, or shipped to your door.'],
 
   // Home
   ['Home', 'hero_eyebrow', 'Hero label', 'The Winter Collection'],

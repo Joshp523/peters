@@ -50,11 +50,11 @@ function header(active) {
   const links = nav.map(([r, l]) => `<a class="ey${active === r ? ' on' : ''}" href="#/${r}">${l}</a>`).join('');
   const ann = t('announce');
   return `
-  ${(ann || editing) ? `<div class="announce">${E('announce')}<a href="#/commission">${E('announce_link')}</a></div>` : ''}
+  ${(ann && !announceSeen()) || editing ? `<div class="announce" id="announce">${E('announce')}<a href="#/commission">${E('announce_link')}</a></div>` : ''}
   <header class="site-header">
     <nav class="nav wrap" aria-label="Main">
       <div class="nav-side left"><button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" id="menuBtn">${icon.menu}</button>${links}</div>
-      <a class="brand" href="#/">${icon.mark}${E('brand_name', 'span', 'class="brand-name"')}${E('brand_tag', 'span', 'class="brand-tag"')}</a>
+      <a class="brand" href="#/">${E('brand_name', 'span', 'class="brand-name"')}${E('brand_tag', 'span', 'class="brand-tag"')}</a>
       <div class="nav-side right"><a class="btn btn-dark btn-small" href="#/commission">${E('nav_cta')}</a><span class="menu-btn" aria-hidden="true"></span></div>
     </nav>
     <div class="mobile-menu" id="mobileMenu">
@@ -65,20 +65,21 @@ function header(active) {
   </header>`;
 }
 
+// Splits items into n columns whose lengths differ by at most one (7 → 3, 2, 2).
+function balance(items, n) {
+  const cols = []; let i = 0;
+  for (let c = 0; c < n && i < items.length; c++) { const size = Math.ceil((items.length - i) / (n - c)); cols.push(items.slice(i, i + size)); i += size; }
+  return cols;
+}
 function footer() {
-  const secs = store.sections.filter(s => s.visible);
+  const links = [['#/collection', 'The Collection'], ...store.sections.filter(sec => sec.visible).map(sec => ['#/collection/' + sec.slug, sec.name]),
+    ['#/house', 'The House'], ['#/commission', 'Commission a piece']];
+  const social = (t('social_url') || editing) ? `<a href="${esc(t('social_url') || '#')}" target="_blank" rel="noopener">${E('social_label')}</a>` : '';
   return `
   <footer class="site-footer"><div class="wrap">
-    <div class="foot">
-      <div class="foot-col" style="flex:1 1 280px">
-        <span class="brand-name" style="color:var(--bone)">${esc(t('brand_name'))}</span>
-        ${E('footer_blurb', 'p', 'style="margin:10px 0 0;max-width:300px"')}
-      </div>
-      <div class="foot-col"><span class="ey c-brass" style="font-size:11px">Explore</span><a href="#/collection">The Collection</a>${secs.map(s => `<a href="#/collection/${esc(s.slug)}">${esc(s.name)}</a>`).join('')}<a href="#/house">The House</a></div>
-      <div class="foot-col"><span class="ey c-brass" style="font-size:11px">Commission</span><a href="#/commission">Begin a commission</a></div>
-      ${(t('social_url') || editing) ? `<div class="foot-col"><span class="ey c-brass" style="font-size:11px">Follow</span><a href="${esc(t('social_url') || '#')}" target="_blank" rel="noopener">${E('social_label')}</a></div>` : ''}
-    </div>
-    <div class="foot-legal"><span>© ${new Date().getFullYear()} ${esc(titleCase(t('brand_name')))}. All rights reserved.</span><a href="#/studio">Studio</a></div>
+    <nav class="foot-links" aria-label="Footer">${balance([...links.map(([h, l]) => `<a href="${esc(h)}">${esc(l)}</a>`), ...(social ? [social] : [])], 3)
+      .map(col => `<div class="foot-col">${col.join('')}</div>`).join('')}</nav>
+    <a class="foot-studio" href="#/studio">Studio</a>
   </div></footer>`;
 }
 const titleCase = (s) => String(s).toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
@@ -123,7 +124,16 @@ export async function render() {
   document.title = (title ? title + ' — ' : '') + titleCase(t('brand_name'));
 }
 
+const ANNOUNCE_KEY = 'peters-announce-seen';
+function announceSeen() { try { return sessionStorage.getItem(ANNOUNCE_KEY) === '1'; } catch (e) { return false; } }
+let announceTimer;
 function wireChrome(route) {
+  clearTimeout(announceTimer);
+  const bar = $('#announce');
+  if (bar && !editing) announceTimer = setTimeout(() => {
+    bar.classList.add('gone');
+    try { sessionStorage.setItem(ANNOUNCE_KEY, '1'); } catch (e) { /* private mode: it just shows again next page */ }
+  }, 5000);
   const mb = $('#menuBtn'), mm = $('#mobileMenu');
   if (mb) mb.onclick = () => { const o = mm.classList.toggle('open'); mb.setAttribute('aria-expanded', o); mb.innerHTML = o ? icon.close : icon.menu; };
   const se = $('#startEdit'); if (se) se.onclick = () => { editing = true; pendingImages = {}; render(); };

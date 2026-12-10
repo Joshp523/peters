@@ -32,5 +32,4 @@ export const icon = {
   up: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
   down: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
   upload: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>',
-  mark: '<svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="#8A5532" stroke-width="1.2"><circle cx="20" cy="20" r="18" stroke-dasharray="2.5 2.5"/><path d="M12.5 29.5L27 11"/><ellipse cx="25.4" cy="13" rx="1" ry="2.3" transform="rotate(38 25.4 13)"/><path d="M25.8 12.4c-7 1-11 7-6.5 10.5s9.5-1.5 5-5.5" stroke-width="0.8"/></svg>',
 };
