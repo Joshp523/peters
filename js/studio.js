@@ -2,7 +2,7 @@
 import { db } from './db.js';
 import { store, loadAll, t } from './app.js';
 import { FIELDS } from './content.js';
-import { esc, money, byOrder, slugify, $, $$, toast, icon, shrinkImage } from './ui.js';
+import { esc, money, byOrder, slugify, $, $$, toast, icon, shrinkImage, showroomSort } from './ui.js';
 
 const TABLE_KEY = { sections: 'sections', categories: 'categories', option_groups: 'option_groups', options: 'options', category_option_groups: 'cog', measurement_sets: 'msets', textiles: 'textiles', pieces: 'pieces' };
 const STATUSES = ['new', 'in conversation', 'accepted', 'in progress', 'finished', 'declined'];
@@ -103,20 +103,19 @@ function login() {
 // ---------- Pieces ----------
 function catName(id) { const c = store.categories.find(x => x.id === id); return c ? c.name : '—'; }
 function piecesList() {
-  const rows = store.pieces;
+  const drafts = store.pieces.filter(p => !p.published).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+  const rows = [...drafts, ...showroomSort(store.pieces.filter(p => p.published))];
   layout('pieces', `<div><span class="ey c-cognac">Collection</span><h1>Pieces</h1></div><a class="btn btn-dark" href="#/studio/piece/new">Post a new piece</a>`,
     `<div class="panel" style="padding:0"><div class="tbl-wrap"><table class="tbl">
-      <thead><tr><th style="padding-left:24px">Piece</th><th>Item</th><th>Status</th><th><span class="sr-only">Order</span></th></tr></thead>
+      <thead><tr><th style="padding-left:24px">Piece</th><th>Item</th><th>Status</th><th>Photos</th></tr></thead>
       <tbody>${rows.map((p, i) => `<tr class="click" data-open="${p.id}">
         <td style="padding-left:24px"><div style="display:flex;gap:12px;align-items:center">${p.images?.[0] ? `<img class="thumb" src="${esc(p.images[0])}" alt="">` : '<span class="thumb"></span>'}<a href="#/studio/piece/${p.id}">${esc(p.title)}</a></div></td>
         <td>${esc(catName(p.category_id))}</td>
         <td>${p.published ? 'Published' : '<span class="status">Draft</span>'}${p.featured ? ' · Featured' : ''}${store.settings.focus_piece === p.slug ? ' · In focus' : ''}</td>
-        <td style="white-space:nowrap"><button class="iconbtn" data-move="${p.id}" data-dir="-1" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>↑</button> <button class="iconbtn" data-move="${p.id}" data-dir="1" aria-label="Move down" ${i === rows.length - 1 ? 'disabled' : ''}>↓</button></td>
+        <td>${(p.images || []).length}</td>
       </tr>`).join('') || '<tr><td colspan="4" class="empty">No pieces yet.</td></tr>'}</tbody></table></div></div>
-      <p class="c-muted" style="font-size:14px">The order here is the order in the collection. Featured pieces appear in “Recent pieces” on the home page.</p>`);
+      <p class="c-muted" style="font-size:14px">Drafts are listed first. The collection shows pieces with the most photos first, then the most recently finished (the “Finished” date, or the day you posted it if that's empty). Featured pieces appear in “Recent pieces” on the home page.</p>`);
   $('#main').onclick = async (e) => {
-    const mv = e.target.closest('[data-move]');
-    if (mv) { e.stopPropagation(); await moveIn('pieces', store.pieces, mv.dataset.move, +mv.dataset.dir); return piecesList(); }
     const tr = e.target.closest('[data-open]'); if (tr && !e.target.closest('a')) go('#/studio/piece/' + tr.dataset.open);
   };
 }
@@ -151,7 +150,7 @@ function pieceEditor(id) {
       <section class="panel"><div class="fields">
         <div style="grid-column:1/-1">${inp('title', 'Name of the piece', 'The Garden Jacket')}</div>
         <label class="field"><span>Item</span><select class="in" name="category_id">${catOptions(P.category_id)}</select></label>
-        ${inp('made_on', 'Finished', 'e.g. March 2026')}
+        ${inp('made_on', 'Finished (sets its place in the collection)', 'e.g. March 2026')}
         <div style="grid-column:1/-1">${inp('lead', 'The line under the title', 'One sentence a customer reads first')}</div>
         ${inp('textile', 'Textile', 'Floral cotton quilt')}
         ${inp('slug', 'Web address', 'made from the name')}

@@ -33,3 +33,30 @@ export const icon = {
   down: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
   upload: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>',
 };
+
+// ---- How pieces are ordered ----
+// "Finished" can be typed loosely: "March 2026", "Mar 2026", "2026-03", "3/2026", "Winter 2025", "2025".
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const SEASONS = { winter: 0, spring: 3, summer: 6, fall: 9, autumn: 9 };
+export function madeTime(p) {
+  const s = String(p.made_on || '').trim().toLowerCase();
+  const y = s.match(/(?:19|20)\d{2}/);
+  if (y) {
+    let m = 0;
+    const iso = s.match(/(?:19|20)\d{2}[\/\-.](\d{1,2})/);
+    const us = s.match(/\b(\d{1,2})[\/\-.](?:\d{1,2}[\/\-.])?(?:19|20)\d{2}/);
+    const name = MONTHS.findIndex(n => s.includes(n));
+    const season = Object.keys(SEASONS).find(k => s.includes(k));
+    if (iso) m = +iso[1] - 1; else if (name >= 0) m = name; else if (us) m = +us[1] - 1; else if (season) m = SEASONS[season];
+    return Date.UTC(+y[0], Math.min(Math.max(m, 0), 11), 15);
+  }
+  const t = Date.parse(p.created_at || '');
+  return isNaN(t) ? 0 : t;
+}
+// Showroom order: most photos first, then most recently made, then most recently posted.
+export function showroomSort(list) {
+  return [...list].sort((a, b) =>
+    (b.images || []).length - (a.images || []).length ||
+    madeTime(b) - madeTime(a) ||
+    String(b.created_at || '').localeCompare(String(a.created_at || '')));
+}

@@ -1,7 +1,7 @@
 // App shell: loads the shop, routes between pages, draws header/footer, and runs on-page editing.
 import { db } from './db.js';
 import { DEFAULTS } from './content.js';
-import { esc, byOrder, $, $$, toast, icon, shrinkImage } from './ui.js';
+import { esc, byOrder, $, $$, toast, icon, shrinkImage, showroomSort } from './ui.js';
 import * as pages from './pages.js';
 import { renderCommission } from './commission.js';
 
@@ -32,7 +32,7 @@ export const IMG = (k, alt, wrapAttrs = '', imgAttrs = '') =>
 
 export const sectionOf = (cat) => store.sections.find(s => s.id === cat?.section_id);
 export const catOf = (piece) => store.categories.find(c => c.id === piece?.category_id);
-export const published = () => store.pieces.filter(p => p.published);
+export const published = () => showroomSort(store.pieces.filter(p => p.published));
 
 // ---- Routing ----
 export function parseRoute() {
