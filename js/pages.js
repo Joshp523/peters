@@ -146,9 +146,12 @@ export function piece(route) {
   <div class="wrap crumbs"><a href="#/collection">Collection</a>${s ? ` <span aria-hidden="true">/</span> <a href="#/collection/${esc(s.slug)}">${esc(s.name)}</a>` : ''} <span aria-hidden="true">/</span> ${esc(p.title)}</div>
   ${!p.published ? '<div class="wrap"><p class="demo-flag" style="margin-top:16px">Draft: only you can see this piece.</p></div>' : ''}
   <section class="wrap piece-top">
-    <div class="gallery">
-      <div class="gallery-main">${imgs[idx] ? `<img src="${esc(imgs[idx])}" alt="${esc(p.title)}, photo ${idx + 1} of ${imgs.length}">` : NO_PHOTO(p.title)}</div>
-      ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) => `<a href="#/piece/${esc(p.slug)}?i=${i}&keep=1" aria-label="Photo ${i + 1}" class="${i === idx ? 'on' : ''}" ${i === idx ? 'aria-current="true"' : ''}><img src="${esc(u)}" alt=""></a>`).join('')}</div>` : ''}
+    <div class="gallery" id="gallery" data-slug="${esc(p.slug)}" data-title="${esc(p.title)}" data-i="${idx}">
+      <div class="gallery-main">${imgs[idx] ? `<img id="galleryImg" src="${esc(imgs[idx])}" alt="${esc(p.title)}, photo ${idx + 1} of ${imgs.length}">` : NO_PHOTO(p.title)}
+        ${imgs.length > 1 ? `<button type="button" class="gal-arrow prev" data-step="-1" aria-label="Previous photo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button type="button" class="gal-arrow next" data-step="1" aria-label="Next photo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <span class="gal-count" id="galleryCount" aria-live="polite">${idx + 1} / ${imgs.length}</span>` : ''}</div>
+      ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) => `<a href="#/piece/${esc(p.slug)}?i=${i}&keep=1" data-i="${i}" aria-label="Photo ${i + 1}" class="${i === idx ? 'on' : ''}" ${i === idx ? 'aria-current="true"' : ''}><img src="${esc(u)}" alt=""></a>`).join('')}</div>` : ''}
     </div>
     <div class="piece-info">
       <span class="ey c-cognac">${esc(c ? c.name : '')} · One of one</span>
@@ -203,3 +206,33 @@ export function house() {
 export function notFound() {
   return `<section class="center-cta"><h1 class="h2">This page has gone missing.</h1><a class="btn btn-dark" href="#/">Back to the showroom</a></section>`;
 }
+
+// ---- Piece gallery: arrows beside the big photo, and the keyboard's left/right keys ----
+function galleryImages() {
+  const g = document.getElementById('gallery'); if (!g) return null;
+  const p = store.pieces.find(x => x.slug === g.dataset.slug);
+  return p && p.images && p.images.length > 1 ? { g, imgs: p.images } : null;
+}
+export function galleryStep(step) {
+  const s = galleryImages(); if (!s) return;
+  const { g, imgs } = s;
+  const i = (((+g.dataset.i || 0) + step) % imgs.length + imgs.length) % imgs.length;
+  g.dataset.i = i;
+  const img = document.getElementById('galleryImg');
+  if (img) { img.src = imgs[i]; img.alt = `${g.dataset.title}, photo ${i + 1} of ${imgs.length}`; }
+  const c = document.getElementById('galleryCount'); if (c) c.textContent = `${i + 1} / ${imgs.length}`;
+  g.querySelectorAll('.thumbs a').forEach(a => { const on = +a.dataset.i === i; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+  history.replaceState(null, '', `#/piece/${encodeURIComponent(g.dataset.slug)}?i=${i}&keep=1`);   // keeps the photo on reload, without filling the Back button
+  [imgs[(i + 1) % imgs.length], imgs[(i - 1 + imgs.length) % imgs.length]].forEach(u => { const pre = new Image(); pre.src = u; });
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.gal-arrow'); if (!b || document.body.classList.contains('editing')) return;
+  e.preventDefault(); galleryStep(+b.dataset.step);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  if (e.altKey || e.ctrlKey || e.metaKey || document.body.classList.contains('editing')) return;
+  const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  if (!galleryImages()) return;
+  e.preventDefault(); galleryStep(e.key === 'ArrowRight' ? 1 : -1);
+});
