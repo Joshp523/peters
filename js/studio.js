@@ -8,6 +8,7 @@ const TABLE_KEY = { sections: 'sections', categories: 'categories', option_group
 const STATUSES = ['new', 'in conversation', 'accepted', 'in progress', 'finished', 'declined'];
 let commissions = null;
 let P = null; // piece being edited
+let uploading = 0; // photos still on their way up
 const root = () => $('#app');
 const go = (h) => { location.hash = h; };
 
@@ -145,7 +146,7 @@ function pieceEditor(id) {
     <div class="row">${!isNew ? `<a class="btn btn-ghost btn-small" href="#/piece/${esc(P.slug)}">View on site</a>` : ''}<button class="btn btn-dark" type="button" id="savePiece">${isNew ? 'Save piece' : 'Save changes'}</button></div>`,
   `<form id="pieceForm" class="cols" onsubmit="return false">
     <div class="main">
-      <section class="panel"><h2>Photographs</h2><div id="photos"></div>
+      <section class="panel"><h2>Photographs</h2><div id="photos"></div><p class="err" id="photoErr" role="alert" style="margin:10px 0 0"></p>
         <p class="c-muted" style="font-size:13px;margin:12px 0 0">The first photo is the cover. Use the arrows to reorder. Photos are resized automatically before upload.</p></section>
       <section class="panel"><div class="fields">
         <div style="grid-column:1/-1">${inp('title', 'Name of the piece', 'The Garden Jacket')}</div>
@@ -183,6 +184,7 @@ function pieceEditor(id) {
 function drawPhotos() {
   $('#photos').innerHTML = `<div class="photo-grid">${P.images.map((u, i) => `<div class="photo"><img src="${esc(u)}" alt="Photo ${i + 1}">${i === 0 ? '<span class="cover ey">Cover</span>' : ''}
     <div class="tools"><button type="button" data-ph="left" data-i="${i}" aria-label="Move earlier" ${i === 0 ? 'disabled' : ''}>${icon.up}</button><button type="button" data-ph="del" data-i="${i}" aria-label="Remove photo">✕</button><button type="button" data-ph="right" data-i="${i}" aria-label="Move later" ${i === P.images.length - 1 ? 'disabled' : ''}>${icon.down}</button></div></div>`).join('')}
+    ${Array.from({ length: uploading }, () => '<div class="drop" style="cursor:default;border-style:solid">Uploading…</div>').join('')}
     <label class="drop" id="drop">${icon.upload}<span>Drop photos here, or tap to choose</span><input type="file" accept="image/*" multiple aria-label="Add photos"></label></div>`;
   $$('#photos [data-ph]').forEach(b => b.onclick = () => {
     const i = +b.dataset.i, a = P.images;
@@ -198,11 +200,26 @@ function drawPhotos() {
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); addPhotos([...e.dataTransfer.files].filter(f => f.type.startsWith('image/'))); };
 }
 async function addPhotos(files) {
+  if (!files.length) return;
+  const target = P;               // the piece these photos belong to, even if the editor changes meanwhile
+  const errBox = $('#photoErr'); if (errBox) errBox.textContent = '';
+  const failed = [];
+  uploading += files.length; drawPhotos(); setSaveState();
   for (const f of files) {
-    try { toast(`Uploading ${f.name}…`); P.images.push(await uploadPhoto(f, 'pieces')); drawPhotos(); }
-    catch (e) { toast(e.message, 'error'); }
+    try { target.images.push(await uploadPhoto(f, 'pieces')); }
+    catch (e) { console.error(e); failed.push(`${f.name}: ${e.message}`); }
+    finally { uploading--; if (P === target) drawPhotos(); setSaveState(); }
   }
-  if (files.length) toast('Photos added. Remember to save.');
+  if (failed.length) {
+    const msg = `${failed.length === 1 ? 'This photo' : 'These photos'} did not upload, so ${failed.length === 1 ? 'it is' : 'they are'} not attached: ${failed.join(' · ')}`;
+    const box = $('#photoErr'); if (box) box.textContent = msg; toast('A photo did not upload. See the message under Photographs.', 'error');
+  } else toast(files.length === 1 ? 'Photo uploaded. Remember to save.' : 'Photos uploaded. Remember to save.');
+}
+function setSaveState() {
+  const btn = $('#savePiece'); if (!btn) return;
+  if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+  btn.disabled = uploading > 0;
+  btn.textContent = uploading > 0 ? 'Waiting for photos…' : btn.dataset.label;
 }
 function drawDetails() {
   $('#details').innerHTML = P.details.map((d, i) => `<div class="row"><input class="in" data-d="label" data-i="${i}" value="${esc(d.label)}" placeholder="Label, e.g. Collar" aria-label="Detail label" style="flex:1 1 140px"><input class="in" data-d="value" data-i="${i}" value="${esc(d.value)}" placeholder="e.g. Rounded" aria-label="Detail" style="flex:2 1 200px"><button type="button" class="iconbtn" data-ddel="${i}" aria-label="Remove detail">✕</button></div>`).join('') || '<p class="c-muted" style="margin:0;font-size:14px">Item and textile are shown automatically. Add collar, pockets, lining…</p>';
@@ -220,7 +237,9 @@ async function savePiece(isNew) {
     details: P.details.filter(d => d.label.trim() || d.value.trim()), images: P.images,
     published: v('published').checked, featured: v('featured').checked, commissionable: v('commissionable').checked,
   };
+  if (uploading > 0) { toast('Wait a moment: photos are still uploading.', 'error'); return; }
   if (!row.title) { toast('Give the piece a name first.', 'error'); v('title').focus(); return; }
+  if (row.published && !row.images.length && !confirm('This piece has no photos yet. Publish it anyway?')) return;
   let slug = slugify(v('slug').value.trim() || row.title);
   const taken = (s) => store.pieces.some(p => p.slug === s && p.id !== P.id);
   let n = 2, base = slug; while (taken(slug)) slug = `${base}-${n++}`;
