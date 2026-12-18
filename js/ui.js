@@ -6,6 +6,14 @@ export const slugify = (s) => String(s || '').toLowerCase().normalize('NFKD').re
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
+// A piece keeps its photos and films in one list ("images"). A film is any entry that ends in a video file type.
+// The cover is always the first photo, never a film, so cards and order forms keep working with films in the list.
+export const isVideo = (u) => /^data:video\//i.test(u || '') || /\.(mp4|m4v|mov|webm)(?:[?#]|$)/i.test(u || '');
+export const stillsOf = (p) => ((p && p.images) || []).filter(u => !isVideo(u));
+export const coverOf = (p) => stillsOf(p)[0] || '';
+export const filmOf = (p) => ((p && p.images) || []).find(isVideo) || '';
+export const calmMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
 // Shrinks a photo in the browser before upload, so phone pictures don't fill the storage.
 export async function shrinkImage(file, maxSide = 2000, quality = 0.85) {
   let bmp;

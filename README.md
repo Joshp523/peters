@@ -59,6 +59,7 @@ Until Supabase is connected, the site runs in **demo mode**. It shows the starte
 
 **Pieces (the collection).** Go to **Studio → Pieces → Post a new piece**:
 - drop in photos (the first one is the cover; use the arrows to reorder)
+- drop in a portrait video too, if you have one (MP4 or MOV, up to 50 MB). It plays silently on a loop with a **Sound** button, the piece page gets a tall frame to fit it, and it plays over the cover photo in the collection. Put it first to open the page with it. The cover is always the first *photo*, never the video.
 - add the name, item type, story chapters and details
 - tick **Published** when it's ready; until then it's a draft only you can see
 - **Featured** puts it in "Recent pieces" on the home page, and **In focus** makes it the large feature
@@ -85,6 +86,9 @@ Shop setup changes save as soon as you leave a field.
 
 - **Photo sizes.** Photos are shrunk in the browser before upload. iPhone photos chosen in Safari arrive as JPEG automatically. A HEIC file on a computer needs exporting as JPEG first.
 - **Storage.** The free Supabase plan includes 1 GB of file storage, roughly 2,000 to 4,000 piece photos at the sizes used here.
+- **Videos.** Videos are uploaded as they are, so make them small first: aim for under 15 MB. iPhones record in HEVC ("High Efficiency"), which Chrome on Windows and Firefox often can't play; the Studio warns you before uploading one. Set **Settings → Camera → Formats → Most Compatible** before recording, or make a web copy on your computer:
+  `ffmpeg -i reel.mp4 -vf scale=720:-2 -c:v libx264 -crf 28 -preset veryfast -movflags +faststart -c:a aac -b:a 96k web.mp4`
+- **Videos in the site itself.** A video can also live in `assets/pieces/<piece>/` and be listed in the piece's images, like `supabase/add-valentine-jacket.sql` does. That keeps it off your Supabase bandwidth allowance.
 - **Starter content.** Starter photos live in `assets/seed/`. Anything you upload goes to Supabase Storage.
 - **Placeholders.** The starter text has a few `[YOUR CITY]` / `[X] weeks` placeholders. Search for `[` on each page in edit mode.
 - **Notifications.** New commissions are **not emailed to you yet**. Check the Studio, or ask for the email notification to be added next.

@@ -115,6 +115,7 @@ export async function render() {
   } catch (e) { console.error(e); body = pages.notFound(); }
   const active = page === 'piece' ? 'collection' : page;
   app().innerHTML = header(active) + `<main id="main">${body ?? ''}</main>` + footer() + ownerBar(route);
+  document.dispatchEvent(new Event('peters:rendered'));   // lets the films on the page start
   if (page === 'commission') renderCommission($('#main'), route);
   document.body.classList.toggle('editing', editing);
   if (editing) $$('[data-k]').forEach(el => { el.setAttribute('contenteditable', 'plaintext-only'); if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true'; });

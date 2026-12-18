@@ -2,7 +2,7 @@
 // sections → items (categories) → textile → option groups → measurements → contact.
 import { db } from './db.js';
 import { store, t, E } from './app.js';
-import { esc, money, byOrder, $, $$, shrinkImage, toast } from './ui.js';
+import { esc, money, byOrder, $, $$, shrinkImage, toast, coverOf } from './ui.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV'];
 let S; // form state
@@ -41,7 +41,7 @@ export function renderCommission(root, route) {
     ${E('comm_title', 'h1', 'class="h1" style="margin:12px 0"')}
     ${E('comm_body', 'p', 'class="pre c-muted" style="margin:0 auto;max-width:620px;font-size:17px"')}
     ${fromPiece ? `<p class="note" style="margin:26px auto 0;max-width:620px;display:flex;gap:14px;align-items:center;text-align:left">
-      ${fromPiece.images?.[0] ? `<img src="${esc(fromPiece.images[0])}" alt="" style="width:52px;height:64px;object-fit:cover">` : ''}
+      ${coverOf(fromPiece) ? `<img src="${esc(coverOf(fromPiece))}" alt="" style="width:52px;height:64px;object-fit:cover">` : ''}
       <span>Starting from <strong>${esc(fromPiece.title)}</strong>. Change anything you like.</span></p>` : ''}
   </section>
   ${!cats.length ? `<p class="empty">Commissions are closed for the moment.</p>` : `
@@ -200,7 +200,7 @@ function drawSummary() {
   const { lines, total, extras, cat } = compute();
   let img = cat && cat.image_url;
   if (S.source === 'archive' && S.textile) img = (store.textiles.find(x => x.id === S.textile) || {}).image_url || img;
-  if (S.fromPiece && S.fromPiece.images?.[0] && cat && S.fromPiece.category_id === cat.id && !(S.source === 'archive' && S.textile)) img = S.fromPiece.images[0];
+  if (S.fromPiece && coverOf(S.fromPiece) && cat && S.fromPiece.category_id === cat.id && !(S.source === 'archive' && S.textile)) img = coverOf(S.fromPiece);
   $('#summary').innerHTML = `
     <span class="ey c-brass">Your commission</span>
     ${img ? `<img src="${esc(img)}" alt="">` : `<div class="noimg">${esc(cat ? cat.name : '')}</div>`}

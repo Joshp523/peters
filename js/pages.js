@@ -1,19 +1,28 @@
 // Public pages: Home, Collection, Piece, The House.
 import { store, t, E, IMG, catOf, sectionOf, published } from './app.js';
-import { esc } from './ui.js';
+import { esc, isVideo, coverOf, filmOf, calmMotion } from './ui.js';
 
-const cover = (p) => (p.images && p.images[0]) || '';
+const cover = coverOf;   // the first photo; a film is never the cover
 const NO_PHOTO = (label) => `<div class="noimg">${esc(label)}</div>`;
 
 export function pieceCard(p) {
   const c = catOf(p);
   return `<a class="card" href="#/piece/${esc(p.slug)}">
-    <div class="card-img">${cover(p) ? `<img src="${esc(cover(p))}" alt="${esc(p.title)}" loading="lazy">` : NO_PHOTO(p.title)}
+    <div class="card-img">${cardMedia(p)}
       ${p.commissionable ? '<span class="ey card-tag">Commission one like it</span>' : ''}</div>
     <span class="ey c-muted" style="font-size:11px">${esc(c ? c.name : '')}</span>
     <span class="card-title">${esc(p.title)}</span>
     ${p.textile ? `<span class="card-sub">${esc(p.textile)}</span>` : ''}
   </a>`;
+}
+
+// A card shows the cover photo. If the piece has a film, the film plays silently over it while the card is on screen.
+function cardMedia(p) {
+  const img = cover(p), film = filmOf(p);
+  const still = img ? `<img src="${esc(img)}" alt="${esc(p.title)}" loading="lazy">` : (film ? '' : NO_PHOTO(p.title));
+  if (!film) return still;
+  return `${still}<video class="card-film" muted loop playsinline preload="${img ? 'none' : 'metadata'}" ${img ? `poster="${esc(img)}"` : ''} data-src="${esc(film)}" aria-hidden="true"></video>
+    <span class="film-badge ey" aria-label="Has a film"><svg width="9" height="10" viewBox="0 0 9 10" aria-hidden="true"><path d="M0 0l9 5-9 5z" fill="currentColor"/></svg>Film</span>`;
 }
 
 export function home() {
@@ -135,6 +144,7 @@ export function piece(route) {
   if (!p) return notFound();
   const c = catOf(p); const s = sectionOf(c);
   const imgs = p.images || [];
+  const hasFilm = imgs.some(isVideo);
   const idx = Math.min(parseInt(route.q.get('i') || '0', 10) || 0, Math.max(imgs.length - 1, 0));
   const pubs = published().filter(x => x.id !== p.id);
   const sameSec = pubs.filter(x => { const xc = catOf(x); return s && xc && xc.section_id === s.id; });
@@ -146,12 +156,12 @@ export function piece(route) {
   <div class="wrap crumbs"><a href="#/collection">Collection</a>${s ? ` <span aria-hidden="true">/</span> <a href="#/collection/${esc(s.slug)}">${esc(s.name)}</a>` : ''} <span aria-hidden="true">/</span> ${esc(p.title)}</div>
   ${!p.published ? '<div class="wrap"><p class="demo-flag" style="margin-top:16px">Draft: only you can see this piece.</p></div>' : ''}
   <section class="wrap piece-top">
-    <div class="gallery" id="gallery" data-slug="${esc(p.slug)}" data-title="${esc(p.title)}" data-i="${idx}">
-      <div class="gallery-main">${imgs[idx] ? `<img id="galleryImg" src="${esc(imgs[idx])}" alt="${esc(p.title)}, photo ${idx + 1} of ${imgs.length}">` : NO_PHOTO(p.title)}
+    <div class="gallery${hasFilm ? ' tall' : ''}" id="gallery" data-slug="${esc(p.slug)}" data-title="${esc(p.title)}" data-i="${idx}">
+      <div class="gallery-main"><div class="gal-stage" id="galStage">${imgs[idx] ? galleryMedia(p, idx) : NO_PHOTO(p.title)}</div>
         ${imgs.length > 1 ? `<button type="button" class="gal-arrow prev" data-step="-1" aria-label="Previous photo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
         <button type="button" class="gal-arrow next" data-step="1" aria-label="Next photo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <span class="gal-count" id="galleryCount" aria-live="polite">${idx + 1} / ${imgs.length}</span>` : ''}</div>
-      ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) => `<a href="#/piece/${esc(p.slug)}?i=${i}&keep=1" data-i="${i}" aria-label="Photo ${i + 1}" class="${i === idx ? 'on' : ''}" ${i === idx ? 'aria-current="true"' : ''}><img src="${esc(u)}" alt=""></a>`).join('')}</div>` : ''}
+      ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) => `<a href="#/piece/${esc(p.slug)}?i=${i}&keep=1" data-i="${i}" aria-label="${isVideo(u) ? 'Film' : 'Photo ' + (i + 1)}" class="${i === idx ? 'on' : ''}" ${i === idx ? 'aria-current="true"' : ''}>${thumbMedia(p, u)}</a>`).join('')}</div>` : ''}
     </div>
     <div class="piece-info">
       <span class="ey c-cognac">${esc(c ? c.name : '')} · One of one</span>
@@ -208,6 +218,21 @@ export function notFound() {
 }
 
 // ---- Piece gallery: arrows beside the big photo, and the keyboard's left/right keys ----
+// A film plays on its own, silently and on a loop (phones only allow that when the sound is off); a button turns the sound on.
+function galleryMedia(p, i) {
+  const imgs = p.images || [], u = imgs[i];
+  if (!isVideo(u)) return `<img id="galleryImg" src="${esc(u)}" alt="${esc(p.title)}, photo ${i + 1} of ${imgs.length}">`;
+  const poster = cover(p), calm = calmMotion();
+  return `<video id="galleryFilm" class="gal-film" src="${esc(u)}" ${poster ? `poster="${esc(poster)}"` : ''} muted loop playsinline preload="auto" ${calm ? 'controls' : 'autoplay'} aria-label="${esc(p.title)}, film"></video>
+    ${calm ? '' : `<button type="button" class="gal-sound" id="galSound" aria-pressed="false" aria-label="Turn sound on">${SOUND_OFF}<span>Sound</span></button>`}`;
+}
+const SOUND_OFF = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+const SOUND_ON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/></svg>';
+function thumbMedia(p, u) {
+  if (!isVideo(u)) return `<img src="${esc(u)}" alt="">`;
+  const poster = cover(p);
+  return `${poster ? `<img src="${esc(poster)}" alt="">` : `<video src="${esc(u)}" muted playsinline preload="metadata"></video>`}<span class="thumb-play" aria-hidden="true"><svg width="12" height="14" viewBox="0 0 9 10"><path d="M0 0l9 5-9 5z" fill="currentColor"/></svg></span>`;
+}
 function galleryImages() {
   const g = document.getElementById('gallery'); if (!g) return null;
   const p = store.pieces.find(x => x.slug === g.dataset.slug);
@@ -218,12 +243,12 @@ export function galleryStep(step) {
   const { g, imgs } = s;
   const i = (((+g.dataset.i || 0) + step) % imgs.length + imgs.length) % imgs.length;
   g.dataset.i = i;
-  const img = document.getElementById('galleryImg');
-  if (img) { img.src = imgs[i]; img.alt = `${g.dataset.title}, photo ${i + 1} of ${imgs.length}`; }
+  const p = store.pieces.find(x => x.slug === g.dataset.slug);
+  const stage = document.getElementById('galStage'); if (stage && p) stage.innerHTML = galleryMedia(p, i);
   const c = document.getElementById('galleryCount'); if (c) c.textContent = `${i + 1} / ${imgs.length}`;
   g.querySelectorAll('.thumbs a').forEach(a => { const on = +a.dataset.i === i; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
   history.replaceState(null, '', `#/piece/${encodeURIComponent(g.dataset.slug)}?i=${i}&keep=1`);   // keeps the photo on reload, without filling the Back button
-  [imgs[(i + 1) % imgs.length], imgs[(i - 1 + imgs.length) % imgs.length]].forEach(u => { const pre = new Image(); pre.src = u; });
+  [imgs[(i + 1) % imgs.length], imgs[(i - 1 + imgs.length) % imgs.length]].filter(u => !isVideo(u)).forEach(u => { const pre = new Image(); pre.src = u; });
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.gal-arrow'); if (!b || document.body.classList.contains('editing')) return;
@@ -235,4 +260,38 @@ document.addEventListener('keydown', (e) => {
   const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
   if (!galleryImages()) return;
   e.preventDefault(); galleryStep(e.key === 'ArrowRight' ? 1 : -1);
+});
+
+// Sound button, and a tap on the film pauses or resumes it.
+document.addEventListener('click', (e) => {
+  const film = document.getElementById('galleryFilm'); if (!film) return;
+  const b = e.target.closest('#galSound');
+  if (b) {
+    e.preventDefault();
+    film.muted = !film.muted; if (film.paused) film.play().catch(() => {});
+    b.setAttribute('aria-pressed', String(!film.muted)); b.setAttribute('aria-label', film.muted ? 'Turn sound on' : 'Turn sound off');
+    b.innerHTML = (film.muted ? SOUND_OFF : SOUND_ON) + '<span>Sound</span>';
+    return;
+  }
+  if (e.target === film && !film.controls) { if (film.paused) film.play().catch(() => {}); else film.pause(); }
+});
+// A landscape film gets the ordinary photo frame instead of the tall one.
+document.addEventListener('loadedmetadata', (e) => {
+  const v = e.target; if (v.id !== 'galleryFilm') return;
+  const g = document.getElementById('gallery'); if (g && v.videoWidth > v.videoHeight) g.classList.remove('tall');
+}, true);
+
+// Films on cards load and play only while they are on screen, so the collection stays light on a phone.
+let filmWatch;
+document.addEventListener('peters:rendered', () => {
+  if (filmWatch) filmWatch.disconnect();
+  const films = [...document.querySelectorAll('video.card-film')];
+  if (!films.length || calmMotion() || !('IntersectionObserver' in window)) return;
+  filmWatch = new IntersectionObserver((entries) => entries.forEach(({ target: v, isIntersecting }) => {
+    if (isIntersecting) {
+      if (!v.src) v.src = v.dataset.src;
+      v.play().then(() => v.classList.add('on')).catch(() => {});
+    } else if (!v.paused) v.pause();
+  }), { threshold: 0.35 });
+  films.forEach(v => filmWatch.observe(v));
 });

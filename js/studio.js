@@ -2,7 +2,7 @@
 import { db } from './db.js';
 import { store, loadAll, t } from './app.js';
 import { FIELDS } from './content.js';
-import { esc, money, byOrder, slugify, $, $$, toast, icon, shrinkImage, showroomSort } from './ui.js';
+import { esc, money, byOrder, slugify, $, $$, toast, icon, shrinkImage, showroomSort, isVideo, coverOf } from './ui.js';
 
 const TABLE_KEY = { sections: 'sections', categories: 'categories', option_groups: 'option_groups', options: 'options', category_option_groups: 'cog', measurement_sets: 'msets', textiles: 'textiles', pieces: 'pieces' };
 const STATUSES = ['new', 'in conversation', 'accepted', 'in progress', 'finished', 'declined'];
@@ -34,6 +34,41 @@ const nextSort = (list) => (list.reduce((m, x) => Math.max(m, x.sort ?? 0), 0) +
 async function uploadPhoto(file, folder) {
   const blob = await shrinkImage(file, db.mode === 'demo' ? 1000 : 2400);
   return (await db.upload(blob, folder)).url;
+}
+
+// ---- Films: portrait product videos that play silently on their own ----
+const FILM_MAX_MB = 50;            // Supabase's largest file on the free plan
+const FILM_SUGGEST_MB = 15;        // anything bigger loads slowly on a phone
+const isFilmFile = (f) => (f.type || '').startsWith('video/') || /\.(mp4|m4v|mov|webm)$/i.test(f.name || '');
+// iPhones record in HEVC ("High Efficiency") unless set otherwise. Safari plays it; Chrome on Windows and Firefox often don't.
+async function looksHevc(file) {
+  const scan = async (from, to) => { const b = new Uint8Array(await file.slice(from, to).arrayBuffer()); const t = new TextDecoder('latin1').decode(b); return /hvc1|hev1/.test(t); };
+  const n = 4 * 1024 * 1024;
+  return (await scan(0, Math.min(n, file.size))) || (file.size > n && await scan(Math.max(file.size - n, 0), file.size));
+}
+function probeFilm(file) {
+  return new Promise((res) => {
+    const v = document.createElement('video'); const url = URL.createObjectURL(file);
+    const done = (r) => { clearTimeout(timer); URL.revokeObjectURL(url); res(r); };
+    const timer = setTimeout(() => done({ ok: false }), 10000);
+    v.muted = true; v.preload = 'metadata';
+    v.onloadedmetadata = () => done({ ok: v.videoWidth > 0, w: v.videoWidth, h: v.videoHeight, secs: v.duration });
+    v.onerror = () => done({ ok: false });
+    v.src = url;
+  });
+}
+async function uploadFilm(file) {
+  const mb = file.size / 1048576;
+  const limit = db.mode === 'demo' ? 4 : FILM_MAX_MB;
+  if (mb > limit) throw new Error(`the film is ${mb.toFixed(0)} MB and the most the shop can store is ${limit} MB. Make a smaller copy (see the note under Photographs and films).`);
+  const [hevc, info] = await Promise.all([looksHevc(file), probeFilm(file)]);
+  if (hevc && !confirm(`“${file.name}” is in the iPhone's High Efficiency (HEVC) format. It plays on iPhones, iPads and Macs, but many visitors using Chrome or Firefox will see only the cover photo.\n\nUpload it anyway?`)) throw new Error('not uploaded, because it is in HEVC format. Make a “Most Compatible” (H.264) copy and add that instead.');
+  if (!hevc && !info.ok && !confirm(`This browser could not play “${file.name}”, so some visitors may not be able to either.\n\nUpload it anyway?`)) throw new Error('not uploaded, because this browser could not play it.');
+  if (mb > FILM_SUGGEST_MB) toast(`This film is ${mb.toFixed(0)} MB. It will work, but a copy under ${FILM_SUGGEST_MB} MB loads faster on phones.`);
+  let type = file.type;
+  if (!type || type === 'video/quicktime') type = /\.webm$/i.test(file.name) ? 'video/webm' : 'video/mp4';   // .mov files play as MP4 in every browser that can play them
+  const blob = file.slice(0, file.size, type);
+  return (await db.upload(blob, 'films')).url;
 }
 function pickFile(multiple = false) {
   return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = multiple; i.onchange = () => res([...i.files]); i.click(); });
@@ -109,7 +144,7 @@ function piecesList() {
     `<div class="panel" style="padding:0"><div class="tbl-wrap"><table class="tbl">
       <thead><tr><th style="padding-left:24px">Piece</th><th>Item</th><th>Status</th><th>Photos</th></tr></thead>
       <tbody>${rows.map((p, i) => `<tr class="click" data-open="${p.id}">
-        <td style="padding-left:24px"><div style="display:flex;gap:12px;align-items:center">${p.images?.[0] ? `<img class="thumb" src="${esc(p.images[0])}" alt="">` : '<span class="thumb"></span>'}<a href="#/studio/piece/${p.id}">${esc(p.title)}</a></div></td>
+        <td style="padding-left:24px"><div style="display:flex;gap:12px;align-items:center">${coverOf(p) ? `<img class="thumb" src="${esc(coverOf(p))}" alt="">` : '<span class="thumb"></span>'}<a href="#/studio/piece/${p.id}">${esc(p.title)}</a></div></td>
         <td>${esc(catName(p.category_id))}</td>
         <td>${p.published ? 'Published' : '<span class="status">Draft</span>'}${p.featured ? ' · Featured' : ''}${store.settings.focus_piece === p.slug ? ' · In focus' : ''}</td>
         <td>${(p.images || []).length}</td>
@@ -145,8 +180,9 @@ function pieceEditor(id) {
     <div class="row">${!isNew ? `<a class="btn btn-ghost btn-small" href="#/piece/${esc(P.slug)}">View on site</a>` : ''}<button class="btn btn-dark" type="button" id="savePiece">${isNew ? 'Save piece' : 'Save changes'}</button></div>`,
   `<form id="pieceForm" class="cols" onsubmit="return false">
     <div class="main">
-      <section class="panel"><h2>Photographs</h2><div id="photos"></div><p class="err" id="photoErr" role="alert" style="margin:10px 0 0"></p>
-        <p class="c-muted" style="font-size:13px;margin:12px 0 0">The first photo is the cover. Use the arrows to reorder. Photos are resized automatically before upload.</p></section>
+      <section class="panel"><h2>Photographs and films</h2><div id="photos"></div><p class="err" id="photoErr" role="alert" style="margin:10px 0 0"></p>
+        <p class="c-muted" style="font-size:13px;margin:12px 0 0">The first photo is the cover. Use the arrows to reorder. Photos are resized automatically before upload.</p>
+        <p class="c-muted" style="font-size:13px;margin:8px 0 0">You can add a portrait video (MP4 or MOV, up to ${FILM_MAX_MB} MB). It plays silently on a loop wherever it sits in the order, with a button for sound, and it plays over the cover photo in the collection. Put it first to open the piece page with it. For a video that plays in every browser, record or export it as H.264 (“Most Compatible” on iPhone), and keep it under ${FILM_SUGGEST_MB} MB.</p></section>
       <section class="panel"><div class="fields">
         <div style="grid-column:1/-1">${inp('title', 'Name of the piece', 'The Garden Jacket')}</div>
         <label class="field"><span>Item</span><select class="in" name="category_id">${catOptions(P.category_id)}</select></label>
@@ -181,10 +217,11 @@ function pieceEditor(id) {
 }
 
 function drawPhotos() {
-  $('#photos').innerHTML = `<div class="photo-grid">${P.images.map((u, i) => `<div class="photo"><img src="${esc(u)}" alt="Photo ${i + 1}">${i === 0 ? '<span class="cover ey">Cover</span>' : ''}
-    <div class="tools"><button type="button" data-ph="left" data-i="${i}" aria-label="Move earlier" ${i === 0 ? 'disabled' : ''}>${icon.up}</button><button type="button" data-ph="del" data-i="${i}" aria-label="Remove photo">✕</button><button type="button" data-ph="right" data-i="${i}" aria-label="Move later" ${i === P.images.length - 1 ? 'disabled' : ''}>${icon.down}</button></div></div>`).join('')}
+  $('#photos').innerHTML = `<div class="photo-grid">${P.images.map((u, i) => `<div class="photo">${isVideo(u) ? `<video src="${esc(u)}" muted playsinline loop preload="metadata" aria-label="Film"></video><span class="filmtag ey">Film</span>` : `<img src="${esc(u)}" alt="Photo ${i + 1}">`}${u === coverOf(P) ? '<span class="cover ey">Cover</span>' : ''}
+    <div class="tools"><button type="button" data-ph="left" data-i="${i}" aria-label="Move earlier" ${i === 0 ? 'disabled' : ''}>${icon.up}</button><button type="button" data-ph="del" data-i="${i}" aria-label="Remove ${isVideo(u) ? 'film' : 'photo'}">✕</button><button type="button" data-ph="right" data-i="${i}" aria-label="Move later" ${i === P.images.length - 1 ? 'disabled' : ''}>${icon.down}</button></div></div>`).join('')}
     ${Array.from({ length: uploading }, () => '<div class="drop" style="cursor:default;border-style:solid">Uploading…</div>').join('')}
-    <label class="drop" id="drop">${icon.upload}<span>Drop photos here, or tap to choose</span><input type="file" accept="image/*" multiple aria-label="Add photos"></label></div>`;
+    <label class="drop" id="drop">${icon.upload}<span>Drop photos or a film here, or tap to choose</span><input type="file" accept="image/*,video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm" multiple aria-label="Add photos or a film"></label></div>`;
+  $$('#photos .photo video').forEach(v => { v.onmouseenter = () => v.play().catch(() => {}); v.onmouseleave = () => v.pause(); });
   $$('#photos [data-ph]').forEach(b => b.onclick = () => {
     const i = +b.dataset.i, a = P.images;
     if (b.dataset.ph === 'del') a.splice(i, 1);
@@ -196,7 +233,7 @@ function drawPhotos() {
   fi.onchange = () => addPhotos([...fi.files]);
   drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
   drop.ondragleave = () => drop.classList.remove('over');
-  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); addPhotos([...e.dataTransfer.files].filter(f => f.type.startsWith('image/'))); };
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); addPhotos([...e.dataTransfer.files].filter(f => f.type.startsWith('image/') || isFilmFile(f))); };
 }
 async function addPhotos(files) {
   if (!files.length) return;
@@ -205,7 +242,7 @@ async function addPhotos(files) {
   const failed = [];
   uploading += files.length; drawPhotos(); setSaveState();
   for (const f of files) {
-    try { target.images.push(await uploadPhoto(f, 'pieces')); }
+    try { target.images.push(isFilmFile(f) ? await uploadFilm(f) : await uploadPhoto(f, 'pieces')); }
     catch (e) { console.error(e); failed.push(`${f.name}: ${e.message}`); }
     finally { uploading--; if (P === target) drawPhotos(); setSaveState(); }
   }

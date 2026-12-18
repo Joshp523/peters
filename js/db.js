@@ -55,7 +55,8 @@ async function liveBackend() {
     async remove(t, id) { check(await sb.from(t).delete().eq('id', id)); },
     async saveSettings(content) { check(await sb.from('settings').upsert({ id: 1, content, updated_at: new Date().toISOString() })); },
     async upload(blob, folder = 'photos') {
-      const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+      const ext = ({ 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' })[blob.type] || 'jpg';   // films keep a video ending, so the site knows to play them
+      const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
       check(await sb.storage.from('media').upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: false }));
       return { url: sb.storage.from('media').getPublicUrl(path).data.publicUrl, path };
     },
